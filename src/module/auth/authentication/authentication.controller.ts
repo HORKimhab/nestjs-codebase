@@ -4,24 +4,45 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
   Res,
 } from '@nestjs/common';
 import { AuthenticationService } from './authentication.service';
-import { SignUpDto } from './dto/sign-up.dto';
-import { SignInDto } from './dto/sign-in.dto';
-import { Response } from 'express';
+import { AuthRegisterDto } from './request/auth-register.dto';
+import { SignInDto } from './request/sign-in.dto';
+import { Request, Response } from 'express';
 import { Auth } from './decorators/auth.decorator';
 import { AuthType } from './enums/auth-type.enum';
-import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { RefreshTokenDto } from './request/refresh-token.dto';
+import { spawn } from 'child_process';
+import { join } from 'path';
+import { runPythonScript } from '@common/utils';
+import { User } from 'src/module/user/entities/user.entity';
+import { UserResponseDto } from '../../user/responses/user-response.dto';
+import {
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiResponse,
+} from '@nestjs/swagger';
+import { VerifyDto } from './request/verify.dto';
 
 @Controller('auth')
 export class AuthenticationController {
   constructor(private readonly authService: AuthenticationService) {}
 
+  // @Post('user-info')
+  // @Auth(AuthType.None)
+  // async getUserInfo(@Body() clientInfo: any) {
+  //   console.log('Received client info from Python:', clientInfo);
+  //   return clientInfo;
+  // }
+
   @Auth(AuthType.None)
-  @Post('sign-up')
-  signUp(@Body() signUpDto: SignUpDto) {
-    return this.authService.signUp(signUpDto);
+  @Post('verify/email')
+  async verifyEmail(@Body() dto: VerifyDto) {
+    const accessToken = await this.authService.verifyEmail(dto);
+
+    return accessToken;
   }
 
   @Auth(AuthType.None)
@@ -32,11 +53,6 @@ export class AuthenticationController {
     @Body() signInDto: SignInDto,
   ) {
     const accessToken = await this.authService.signIn(signInDto);
-    response.cookie('accessToken', accessToken, {
-      secure: true,
-      httpOnly: true,
-      sameSite: true,
-    });
 
     return accessToken;
   }

@@ -1,5 +1,6 @@
+import { UserRole } from '@common/enum';
 import { hash } from 'bcrypt';
-import { User, UserRole } from 'src/module/user/entities/user.entity';
+import { User } from 'src/module/user/entities/user.entity';
 import { DataSource } from 'typeorm';
 import { Seeder, SeederFactoryManager } from 'typeorm-extension';
 
@@ -29,7 +30,7 @@ export default class UserSeeder implements Seeder {
       await repository.insert([data]);
     }
 
-    const userFactory = await factoryManager.get(User);
+    const userFactory = factoryManager.get(User);
 
     // Insert only one record.
     await userFactory.save();

@@ -1,13 +1,17 @@
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { HashingService } from '../hashing/hashing.service';
-import { SignUpDto } from './dto/sign-up.dto';
-import { SignInDto } from './dto/sign-in.dto';
+import { SignInDto } from './request/sign-in.dto';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigType } from '@nestjs/config';
 import { ActiveUserData } from './interfaces/active-user-data.interface';
-import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { RefreshTokenDto } from './request/refresh-token.dto';
 import { pick } from 'lodash';
 import {
   InvalidateRefreshTokenError,
@@ -15,34 +19,70 @@ import {
 } from './refresh-token-ids.storage';
 import { randomUUID } from 'crypto';
 import jwtConfig from 'src/config/jwt.config';
-import { User } from 'src/module/user/entities/user.entity';
+import { AuthRegisterDto } from './request/auth-register.dto';
+import { User } from './../../user/entities/user.entity';
+import { UserResponseDto } from '@module/user/responses/user-response.dto';
+import { SessoinEntity } from '@module/session/entities/session.entity';
+import { VerifyDto } from './request/verify.dto';
+import { SessionService } from '@module/session/session.service';
+import appConfig from 'src/config/app.config';
+import { SessionStatus } from '@common/enum';
 
 @Injectable()
 export class AuthenticationService {
   constructor(
-    @InjectRepository(User) private readonly usersRepository: Repository<User>,
+    @InjectRepository(SessoinEntity)
+    private readonly sessionRepository: Repository<SessoinEntity>,
+    @InjectRepository(User)
+    private readonly usersRepository: Repository<User>,
     private readonly hashingService: HashingService,
     private readonly jwtService: JwtService,
+    private readonly sessionService: SessionService,
+    private readonly refreshTokenIdsStorage: RefreshTokenIdsStorage,
+
     @Inject(jwtConfig.KEY)
     private readonly jwtConfiguration: ConfigType<typeof jwtConfig>,
-    private readonly refreshTokenIdsStorage: RefreshTokenIdsStorage,
+
+    @Inject(appConfig.KEY)
+    private readonly configApp: ConfigType<typeof appConfig>,
   ) {}
 
-  async signUp(signUpDto: SignUpDto) {
-    try {
-      const user = new User();
-      user.email = signUpDto.email;
-      user.password = await this.hashingService.hash(signUpDto.password);
+  async verifyEmail(dto: VerifyDto) {
+    const session = await this.sessionService.findOne({
+      where: {
+        ...dto,
+        expiredAt: MoreThan(new Date()),
+        status: SessionStatus.Pending,
+      },
+      relations: ['user'],
+    });
 
-      return await this.usersRepository.save(user);
-    } catch (err) {
-      throw err;
+    if (!session) {
+      throw new NotFoundException('Verify code is invalid or expired.');
+    } else {
+      await Promise.all([
+        this.sessionRepository.update(session.id, {
+          status: SessionStatus.VerifyCode,
+          expiredAt: null,
+        }),
+
+        this.usersRepository.update(session.user.id, {
+          verifiedAt: new Date(),
+          isActivated: true,
+        }),
+      ]);
     }
+
+    return {
+      message: 'You account is verified successfully',
+    };
   }
 
   async signIn(signInDto: SignInDto) {
     const user = await this.usersRepository.findOneBy({
       email: signInDto.email,
+      verifiedAt: Not(IsNull()),
+      isActivated: true,
     });
 
     if (!user) {
@@ -77,6 +117,7 @@ export class AuthenticationService {
       }),
     ]);
     await this.refreshTokenIdsStorage.insert(user.id, refreshTokenId);
+    // TODO: Track how many user login
     return {
       accessToken,
       refreshToken,
@@ -107,7 +148,7 @@ export class AuthenticationService {
       });
 
       const user = await this.usersRepository.findOneByOrFail({
-        id: sub,
+        id: sub as unknown as string,
       });
       const isValid = await this.refreshTokenIdsStorage.validate(
         user.id,

@@ -70,6 +70,37 @@ Key: check_in_keep_or_env_same45
 
 - npx prettier --write . "Fix: Delete `␍`eslintprettier/prettier fix it "
 
+- Auto add @ApiProperty(): https://docs.nestjs.com/openapi/cli-plugin
+
 ## Fix error Cannot destructure property 'parsed' of 'req' as it is null.
 
 - Check this: https://github.com/nestjsx/crud/issues/835#issuecomment-2143284774
+
+## Run python code
+
+```bash
+
+  Run Python script with spawn
+  const requestUserFile = join(process.cwd(), 'scripts/request-user-info.py');
+  const pythonOutput = await runPythonScript(requestUserFile);
+  if (pythonOutput.success) {
+    console.log('Python output:', pythonOutput.output);
+  } else {
+    console.error('Python script failed:', pythonOutput.error);
+  }
+
+  TODO:
+  Event listener and other
+  Insert data to user & user-info
+  return
+```
+
+## TODO:
+
+- Create table session store userId, verifyCode, createAt +5min, updatedAt, deletedAt, token
+
+- Verify Expiration Code is Done
+
+- Implement Frontend // Register and Login
+
+- Use content mail from ../verify-email-with-code.hbs

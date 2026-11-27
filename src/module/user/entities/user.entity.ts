@@ -1,33 +1,32 @@
 import { Exclude } from 'class-transformer';
 import { PermissionType } from 'src/module/auth/authentication/permission.type';
 import {
+  BeforeInsert,
+  BeforeUpdate,
   Column,
-  CreateDateColumn,
-  DeleteDateColumn,
   Entity,
+  Index,
+  OneToMany,
   PrimaryGeneratedColumn,
-  UpdateDateColumn,
 } from 'typeorm';
-// import { PermissionType } from 'src/auth/authentication/permission.type';
-
-export enum UserRole {
-  ADMIN = 'admin',
-  EDITOR = 'editor',
-  GHOST = 'ghost',
-  VIEWER = 'viewer',
-}
+import { UserInfo } from './../../user-info/entities/user.info.entity';
+import { BaseEntityColumns } from '@common/decorators';
+import { UserRole } from '@common/enum';
+import { genSalt, hash } from 'bcrypt';
+import { BaseConstructor } from '../../../common/entities/base-constructor.entity';
+import { SessoinEntity } from '@module/session/entities/session.entity';
 
 @Entity('users')
-export class User {
-  @PrimaryGeneratedColumn()
-  id: number;
+@BaseEntityColumns()
+export class User extends BaseConstructor<User> {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
   @Column({
     name: 'first_name',
     type: 'varchar',
     length: 100,
     nullable: true,
-    default: null,
   })
   firstName: string;
 
@@ -36,14 +35,15 @@ export class User {
     type: 'varchar',
     length: 100,
     nullable: true,
-    default: null,
   })
   lastName: string;
 
+  @Index('IDX_USER_USERNAME')
   @Column({
     name: 'user_name',
     type: 'varchar',
     length: 100,
+    nullable: true,
   })
   userName: string;
 
@@ -51,23 +51,18 @@ export class User {
     type: 'varchar',
     length: 255,
     nullable: true,
-    default: null,
     unique: true,
   })
   email: string;
 
-  @Column({
-    type: 'varchar',
-    length: 255,
-  })
   @Exclude({ toPlainOnly: true })
+  @Column({})
   password: string;
 
   @Column({
     type: 'varchar',
     length: 50,
     nullable: true,
-    default: null,
   })
   phone: string;
 
@@ -75,57 +70,58 @@ export class User {
     type: 'varchar',
     length: 100,
     nullable: true,
-    default: null,
   })
   avatar: string;
 
+  @Index('IDX_USER_ROLE')
   @Column({
     type: 'enum',
     enum: UserRole,
-    default: UserRole.EDITOR,
+    default: UserRole.USER,
   })
   role: UserRole;
 
   @Column({
     type: 'json',
-    default: '[]',
-    nullable: true,
+    nullable: false,
+    default: () => "'[]'",
   })
   permissions: PermissionType[];
 
+  @Index('IDX_USER_IS_ACTIVATED')
   @Column({
     name: 'is_activated',
     type: 'boolean',
-    default: true,
+    default: false,
   })
   isActivated: boolean;
 
-  @CreateDateColumn({
-    name: 'created_at',
-    type: 'timestamp',
-    default: () => 'CURRENT_TIMESTAMP',
-    precision: 0,
-  })
+  @Column({ type: 'timestamp', nullable: true })
+  verifiedAt: Date;
+
+  @OneToMany(() => UserInfo, (userInfo) => userInfo.user)
+  userInfos: UserInfo[];
+
+  @OneToMany(() => SessoinEntity, (session) => session.user)
+  sessions: SessoinEntity[];
+
   createdAt: Date;
-
-  @UpdateDateColumn({
-    name: 'updated_at',
-    type: 'datetime',
-    default: () => 'CURRENT_TIMESTAMP',
-    onUpdate: 'CURRENT_TIMESTAMP',
-    precision: 0,
-  })
   updatedAt: Date;
+  deletedAt: Date | null;
 
-  @DeleteDateColumn({
-    name: 'deleted_at',
-    type: 'datetime',
-    nullable: true,
-    default: null,
-    precision: 0,
-  })
-  deletedAt: Date;
+  @BeforeInsert()
+  @BeforeUpdate()
+  async hashPassword(): Promise<void> {
+    if (this.password) {
+      const salt = await genSalt();
+      this.password = await hash(this.password, salt);
+    }
+  }
 
-  // @OneToMany(() => Post, (post) => post.user)
-  // posts: Post;
+  // https://docs.nestjs.com/techniques/serialization#exclude-properties
+  // constructor(partial?: Partial<User>) {
+  //   if (partial) {
+  //     Object.assign(this, partial);
+  //   }
+  // }
 }

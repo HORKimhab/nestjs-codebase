@@ -7,8 +7,13 @@
     "experimentalDecorators": true,
     "allowSyntheticDefaultImports": true,
     "target": "ES2021",
+     "moduleResolution": "node",
     "sourceMap": true,
     "outDir": "./dist",
+      "paths": {
+      "@common/*": ["src/common/*"],
+      "@module/*": ["src/module/*"]
+    },
     "baseUrl": "./",
     "incremental": true,
     "skipLibCheck": true,
