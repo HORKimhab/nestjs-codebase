@@ -49,7 +49,7 @@
     "express-basic-auth": "^1.2.1",
     "ioredis": "^5.4.1",
     "lodash": "^4.17.21",
-    "mysql2": "^3.9.9",
+    "mysql2": "^3.27.0",
     "patch-package": "^8.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
